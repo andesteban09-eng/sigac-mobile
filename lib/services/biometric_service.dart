@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 
 class BiometricService {
@@ -7,22 +8,30 @@ class BiometricService {
     : _authentication = authentication ?? LocalAuthentication();
 
   Future<bool> isAvailable() async {
-    final supported = await _authentication.canCheckBiometrics;
-
-    if (!supported) {
+    if (!await _authentication.canCheckBiometrics) {
       return false;
     }
 
-    final biometrics = await _authentication.getAvailableBiometrics();
+    final types = await _authentication.getAvailableBiometrics();
 
-    return biometrics.isNotEmpty;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return types.contains(BiometricType.strong);
+    }
+
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return types.contains(BiometricType.face) ||
+          types.contains(BiometricType.fingerprint) ||
+          types.contains(BiometricType.strong);
+    }
+
+    return false;
   }
 
   Future<List<BiometricType>> getAvailableTypes() {
     return _authentication.getAvailableBiometrics();
   }
 
-  Future<bool> authenticate() async {
+  Future<bool> authenticate() {
     return _authentication.authenticate(
       localizedReason: 'Verifica tu identidad para acceder a SIGAC.',
       biometricOnly: true,

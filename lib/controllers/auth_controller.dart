@@ -1,41 +1,67 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/api_exception.dart';
 import '../models/auth_session.dart';
 import '../models/user.dart';
+
 import '../services/auth_service.dart';
 import '../services/storage_service.dart';
+import '../services/preferences_service.dart';
+import '../services/biometric_service.dart';
 
 class AuthController extends ChangeNotifier {
   final AuthService _authService;
   final StorageService _storageService;
+  final PreferencesService _preferencesService;
+  final BiometricService _biometricService;
 
   AuthController({
     required AuthService authService,
     required StorageService storageService,
+    required PreferencesService preferencesService,
+    required BiometricService biometricService,
   }) : _authService = authService,
-       _storageService = storageService;
+       _storageService = storageService,
+       _preferencesService = preferencesService,
+       _biometricService = biometricService;
 
   AuthSession? _session;
+
   bool _isLoading = false;
+  bool _isInitializing = true;
+  bool _restorationFailed = false;
+  bool _biometricEnabled = false;
+
   String? _error;
 
   User? get user => _session?.user;
+
   bool get isLoading => _isLoading;
+  bool get isInitializing => _isInitializing;
+  bool get restorationFailed => _restorationFailed;
+  bool get biometricEnabled => _biometricEnabled;
+
   String? get error => _error;
 
   bool get isAuthenticated => _session != null && !_session!.isExpired;
 
-  Future<bool> login({required String email, required String password}) async {
-    if (_isLoading || _session != null) {
+  Future<bool> login({
+    required String email,
+    required String password,
+    required Future<bool> Function() requestBiometricSetup,
+  }) async {
+    if (_isLoading || isAuthenticated) {
       return false;
     }
 
-    _setLoading(true);
+    _session = null;
     _error = null;
+
+    _setLoading(true);
 
     AuthSession? issuedSession;
 
@@ -46,9 +72,29 @@ class AuthController extends ChangeNotifier {
         deviceName: 'SIGAC Mobile',
       );
 
+      bool enableBiometrics = false;
+
+      if (await _biometricService.isAvailable()) {
+        enableBiometrics = await requestBiometricSetup();
+      }
+
+      // Eliminar credenciales locales anteriores antes
+      // de almacenar la nueva sesión.
+      await _storageService.deleteSession();
+
+      if (_biometricEnabled) {
+        await _storageService.deleteSession(biometric: true);
+      }
+
+      // Registrar primero la modalidad seleccionada.
+      await _preferencesService.setBiometricEnabled(enableBiometrics);
+
+      _biometricEnabled = enableBiometrics;
+
       await _storageService.saveSession(
         token: issuedSession.accessToken,
         expiresAt: issuedSession.expiresAt,
+        biometric: enableBiometrics,
       );
 
       _session = issuedSession;
@@ -56,6 +102,8 @@ class AuthController extends ChangeNotifier {
       return true;
     } on ApiException catch (e) {
       _error = e.message;
+    } on PlatformException {
+      _error = 'No fue posible completar el almacenamiento seguro.';
     } on TimeoutException {
       _error = 'El servidor tardó demasiado en responder.';
     } on http.ClientException {
@@ -67,13 +115,8 @@ class AuthController extends ChangeNotifier {
         try {
           await _authService.logout(issuedSession.accessToken);
         } catch (_) {
-          // No fue posible revocar el token emitido.
-        }
-
-        try {
-          await _storageService.deleteSession();
-        } catch (_) {
-          // No fue posible limpiar el almacenamiento.
+          // El token podría permanecer vigente
+          // hasta su expiración.
         }
       }
 
@@ -83,13 +126,144 @@ class AuthController extends ChangeNotifier {
     return false;
   }
 
+  Future<void> restoreSession() async {
+    if (_isLoading || isAuthenticated) {
+      return;
+    }
+
+    _isInitializing = true;
+    _restorationFailed = false;
+    _error = null;
+
+    _setLoading(true);
+
+    try {
+      _biometricEnabled = await _preferencesService.isBiometricEnabled();
+
+      // La sesión biométrica requiere una acción
+      // explícita del usuario desde el login.
+      if (_biometricEnabled) {
+        return;
+      }
+
+      await _restoreStoredSession(biometric: false);
+    } on TimeoutException {
+      _restorationFailed = true;
+      _error = 'El servidor tardó demasiado en responder.';
+    } on http.ClientException {
+      _restorationFailed = true;
+      _error = 'Comprueba tu conexión a Internet.';
+    } catch (_) {
+      _restorationFailed = true;
+      _error = 'No fue posible restaurar la sesión.';
+    } finally {
+      _isInitializing = false;
+
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> loginWithBiometrics() async {
+    if (_isLoading || !_biometricEnabled || isAuthenticated) {
+      return false;
+    }
+
+    _error = null;
+
+    _setLoading(true);
+
+    try {
+      if (!await _biometricService.isAvailable()) {
+        _error =
+            'La biometría no está disponible. '
+            'Ingresa con tu correo y contraseña.';
+
+        return false;
+      }
+
+      return await _restoreStoredSession(biometric: true);
+    } on PlatformException {
+      _error = 'No se completó la autenticación biométrica.';
+    } on TimeoutException {
+      _error = 'El servidor tardó demasiado en responder.';
+    } on http.ClientException {
+      _error = 'Comprueba tu conexión a Internet.';
+    } on ApiException catch (e) {
+      _error = e.message;
+    } catch (_) {
+      _error = 'No fue posible acceder mediante biometría.';
+    } finally {
+      _setLoading(false);
+    }
+
+    return false;
+  }
+
+  Future<bool> _restoreStoredSession({required bool biometric}) async {
+    final storedSession = await _storageService.readSession(
+      biometric: biometric,
+    );
+
+    if (storedSession == null) {
+      if (biometric) {
+        await _clearStoredSession(biometric: true);
+
+        _error =
+            'No existe una sesión biométrica. '
+            'Ingresa con tus credenciales.';
+      }
+
+      return false;
+    }
+
+    final token = storedSession['access_token'] as String;
+
+    final expiresAt = DateTime.parse(storedSession['expires_at'] as String);
+
+    if (!DateTime.now().isBefore(expiresAt)) {
+      await _clearStoredSession(biometric: biometric);
+
+      _error =
+          'Tu sesión ha expirado. '
+          'Inicia sesión nuevamente.';
+
+      return false;
+    }
+
+    try {
+      final user = await _authService.me(token);
+
+      _session = AuthSession(
+        tokenType: 'Bearer',
+        accessToken: token,
+        expiresAt: expiresAt,
+        user: user,
+      );
+
+      return true;
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        await _clearStoredSession(biometric: biometric);
+
+        _error =
+            'Tu sesión ya no es válida. '
+            'Inicia sesión nuevamente.';
+
+        return false;
+      }
+
+      rethrow;
+    }
+  }
+
   Future<bool> logout() async {
     if (_isLoading || _session == null) {
       return false;
     }
 
-    _setLoading(true);
     _error = null;
+
+    _setLoading(true);
 
     try {
       try {
@@ -100,9 +274,10 @@ class AuthController extends ChangeNotifier {
         }
       }
 
-      await _storageService.deleteSession();
-
+      // El token ya fue revocado.
       _session = null;
+
+      await _clearStoredSession(biometric: _biometricEnabled);
 
       return true;
     } on ApiException catch (e) {
@@ -120,15 +295,27 @@ class AuthController extends ChangeNotifier {
     return false;
   }
 
+  Future<void> _clearStoredSession({required bool biometric}) async {
+    _session = null;
+
+    await _storageService.deleteSession(biometric: biometric);
+
+    await _preferencesService.setBiometricEnabled(false);
+
+    _biometricEnabled = false;
+  }
+
   void clearError() {
     if (_error != null) {
       _error = null;
+
       notifyListeners();
     }
   }
 
   void _setLoading(bool value) {
     _isLoading = value;
+
     notifyListeners();
   }
 }
