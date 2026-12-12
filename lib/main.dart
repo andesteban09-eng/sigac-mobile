@@ -1,16 +1,21 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+
 import 'config/app_theme.dart';
+import 'config/app_router.dart';
+
 import 'controllers/auth_controller.dart';
 import 'controllers/onboarding_controller.dart';
+import 'controllers/paciente_dashboard_controller.dart';
+
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
 import 'services/storage_service.dart';
 import 'services/preferences_service.dart';
 import 'services/biometric_service.dart';
-import 'views/auth/login_view.dart';
-import 'views/onboarding/onboarding_view.dart';
-import 'views/shared/session_view.dart';
-import 'views/shared/splash_view.dart';
+import 'services/paciente_dashboard_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,14 +32,17 @@ class SigacApp extends StatefulWidget {
 
 class _SigacAppState extends State<SigacApp> {
   late final ApiService _apiService;
-
   late final PreferencesService _preferencesService;
 
   late final AuthController _authController;
-
   late final OnboardingController _onboardingController;
+  late final PacienteDashboardController _pacienteDashboardController;
 
-  late final Listenable _controllers;
+  late final GoRouter _router;
+
+  bool _sessionRestorationStarted = false;
+
+  String? _pacienteSessionToken;
 
   @override
   void initState() {
@@ -55,29 +63,60 @@ class _SigacAppState extends State<SigacApp> {
       preferencesService: _preferencesService,
     );
 
-    _controllers = Listenable.merge([_authController, _onboardingController]);
+    _pacienteDashboardController = PacienteDashboardController(
+      PacienteDashboardService(_apiService),
+    );
 
-    _initialize();
+    _authController.addListener(_onAuthChanged);
+
+    _router = AppRouter.create(
+      authController: _authController,
+      onboardingController: _onboardingController,
+      pacienteDashboardController: _pacienteDashboardController,
+    );
+
+    _onboardingController.addListener(_onOnboardingChanged);
+
+    unawaited(_onboardingController.initialize());
   }
 
-  Future<void> _initialize() async {
-    await _onboardingController.initialize();
+  void _onAuthChanged() {
+    final token = _authController.user?.rol == 'paciente'
+        ? _authController.accessToken
+        : null;
 
-    if (!mounted) {
+    if (token == _pacienteSessionToken) {
       return;
     }
 
-    if (_onboardingController.isCompleted) {
-      await _authController.restoreSession();
-    }
+    _pacienteSessionToken = token;
+
+    _pacienteDashboardController.limpiar();
   }
 
-  Future<void> _onboardingCompleted() async {
-    await _authController.restoreSession();
+  void _onOnboardingChanged() {
+    if (!mounted ||
+        _onboardingController.isInitializing ||
+        !_onboardingController.isCompleted ||
+        _sessionRestorationStarted) {
+      return;
+    }
+
+    _sessionRestorationStarted = true;
+
+    unawaited(_authController.restoreSession());
   }
 
   @override
   void dispose() {
+    _onboardingController.removeListener(_onOnboardingChanged);
+
+    _authController.removeListener(_onAuthChanged);
+
+    _router.dispose();
+
+    _pacienteDashboardController.dispose();
+
     _onboardingController.dispose();
 
     _authController.dispose();
@@ -89,46 +128,11 @@ class _SigacAppState extends State<SigacApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'SIGAC',
-
       debugShowCheckedModeBanner: false,
-
       theme: AppTheme.light,
-
-      home: ListenableBuilder(
-        listenable: _controllers,
-
-        builder: (context, child) {
-          if (_onboardingController.isInitializing) {
-            return SplashView(controller: _authController);
-          }
-
-          if (!_onboardingController.isCompleted) {
-            if (_onboardingController.error != null &&
-                _onboardingController.currentPage == 0) {
-              // La vista permite volver a intentar
-              // guardar la preferencia.
-            }
-
-            return OnboardingView(
-              controller: _onboardingController,
-              onCompleted: _onboardingCompleted,
-            );
-          }
-
-          if (_authController.isInitializing ||
-              _authController.restorationFailed) {
-            return SplashView(controller: _authController);
-          }
-
-          if (_authController.isAuthenticated) {
-            return SessionView(controller: _authController);
-          }
-
-          return LoginView(controller: _authController);
-        },
-      ),
+      routerConfig: _router,
     );
   }
 }

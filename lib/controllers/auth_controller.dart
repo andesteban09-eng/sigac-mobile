@@ -18,16 +18,13 @@ class AuthController extends ChangeNotifier {
   final StorageService _storageService;
   final PreferencesService _preferencesService;
   final BiometricService _biometricService;
-
   AuthController({
-    required AuthService authService,
-    required StorageService storageService,
-    required PreferencesService preferencesService,
-    required BiometricService biometricService,
-  }) : _authService = authService,
-       _storageService = storageService,
-       _preferencesService = preferencesService,
-       _biometricService = biometricService;
+    required AuthService this._authService,
+    required StorageService this._storageService,
+    required PreferencesService this._preferencesService,
+    required BiometricService this._biometricService,
+  });
+  String? get accessToken => isAuthenticated ? _session?.accessToken : null;
 
   AuthSession? _session;
 
@@ -317,5 +314,26 @@ class AuthController extends ChangeNotifier {
     _isLoading = value;
 
     notifyListeners();
+  }
+
+  Future<void> invalidarSesion({required String token}) async {
+    if (_session?.accessToken != token || _isLoading) {
+      return;
+    }
+
+    _session = null;
+    _error = 'Tu sesión ya no es válida. Inicia sesión nuevamente.';
+
+    _setLoading(true);
+
+    try {
+      await _clearStoredSession(biometric: _biometricEnabled);
+    } catch (_) {
+      _error =
+          'La sesión terminó, pero no fue posible '
+          'limpiar completamente las credenciales locales.';
+    } finally {
+      _setLoading(false);
+    }
   }
 }
