@@ -1,7 +1,17 @@
 class Cita {
   final int id;
+  final int idHorario;
   final DateTime fechaCita;
   final String estado;
+
+  final String? detalle;
+  final int numReprogramaciones;
+  final int reprogramacionesRestantes;
+
+  final bool puedeReprogramar;
+  final bool puedeCancelar;
+  final bool puedeEditarDetalle;
+
   final ServicioCita? servicio;
   final TipoServicioCita? tipoServicio;
   final ProfesionalCita? profesional;
@@ -10,8 +20,15 @@ class Cita {
 
   const Cita({
     required this.id,
+    required this.idHorario,
     required this.fechaCita,
     required this.estado,
+    required this.numReprogramaciones,
+    required this.reprogramacionesRestantes,
+    required this.puedeReprogramar,
+    required this.puedeCancelar,
+    required this.puedeEditarDetalle,
+    this.detalle,
     this.servicio,
     this.tipoServicio,
     this.profesional,
@@ -22,27 +39,53 @@ class Cita {
   factory Cita.fromJson(Map<String, dynamic> json) {
     return Cita(
       id: int.parse(json['idcita'].toString()),
+
+      idHorario: int.parse(json['idhorariodispo'].toString()),
+
       fechaCita: DateTime.parse(json['fechacita'] as String),
+
       estado: json['estadocita'] as String,
+
+      detalle: json['detalle']?.toString(),
+
+      numReprogramaciones: int.parse(json['numreprogramaciones'].toString()),
+
+      reprogramacionesRestantes: int.parse(
+        json['reprogramaciones_restantes'].toString(),
+      ),
+
+      puedeReprogramar: json['puede_reprogramar'] as bool,
+
+      puedeCancelar: json['puede_cancelar'] as bool,
+
+      puedeEditarDetalle: json['puede_editar_detalle'] as bool,
+
       servicio: json['servicio'] == null
           ? null
           : ServicioCita.fromJson(json['servicio'] as Map<String, dynamic>),
+
       tipoServicio: json['tipo_servicio'] == null
           ? null
           : TipoServicioCita.fromJson(
               json['tipo_servicio'] as Map<String, dynamic>,
             ),
+
       profesional: json['profesional'] == null
           ? null
           : ProfesionalCita.fromJson(
               json['profesional'] as Map<String, dynamic>,
             ),
+
       sede: json['sede'] == null
           ? null
           : SedeCita.fromJson(json['sede'] as Map<String, dynamic>),
+
       consultorio: json['consultorio']?.toString(),
     );
   }
+
+  bool get puedeGestionar =>
+      puedeCancelar || puedeReprogramar || puedeEditarDetalle;
 }
 
 class ServicioCita {

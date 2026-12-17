@@ -5,8 +5,7 @@ import '../services/preferences_service.dart';
 class OnboardingController extends ChangeNotifier {
   final PreferencesService _preferencesService;
 
-  OnboardingController({required PreferencesService preferencesService})
-    : _preferencesService = preferencesService;
+  OnboardingController({required this._preferencesService});
 
   bool _isInitializing = true;
   bool _isCompleted = false;

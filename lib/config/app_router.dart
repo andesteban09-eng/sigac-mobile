@@ -1,31 +1,77 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'app_access_policy.dart';
 import 'app_routes.dart';
+import '../services/auth_service.dart';
+
 import '../controllers/paciente_dashboard_controller.dart';
 import '../controllers/auth_controller.dart';
+import '../controllers/agendamiento_controller.dart';
+import '../controllers/registration_controller.dart';
 import '../controllers/onboarding_controller.dart';
+import '../controllers/profesional_dashboard_controller.dart';
+import '../controllers/citas_paciente_controller.dart';
+import '../controllers/agenda_profesional_controller.dart';
+import '../controllers/citas_profesional_controller.dart';
+import '../controllers/profile_controller.dart';
+import '../controllers/notification_controller.dart';
+import '../controllers/appearance_controller.dart';
 
+import '../views/shared/settings_view.dart';
+import '../views/shared/notificaciones_view.dart';
 import '../views/auth/login_view.dart';
 import '../views/onboarding/onboarding_view.dart';
-
+import '../views/auth/register_view.dart';
+import '../views/auth/password_recovery_view.dart';
+import '../views/auth/email_verification_view.dart';
 import '../views/paciente/paciente_home_view.dart';
 import '../views/profesional/profesional_home_view.dart';
-
+import '../views/profesional/agenda_profesional_view.dart';
+import '../views/paciente/agendamiento/agendamiento_view.dart';
 import '../views/shared/splash_view.dart';
 import '../views/shared/session_view.dart';
-import '../views/shared/module_placeholder_view.dart';
 import '../views/shared/unsupported_role_view.dart';
-
+import '../views/profesional/citas_profesional_view.dart';
+import '../views/paciente/citas_paciente_view.dart';
 import '../widgets/sigac_navigation_shell.dart';
+import '../views/shared/password_change_view.dart';
 
 class AppRouter {
   AppRouter._();
 
   static GoRouter create({
     required AuthController authController,
+
+    required AppearanceController appearanceController,
+
+    required RegistrationController registrationController,
+
+    required AuthService authService,
+
+    required NotificationController notificationController,
+
     required OnboardingController onboardingController,
+
     required PacienteDashboardController pacienteDashboardController,
+
+    required ProfesionalDashboardController profesionalDashboardController,
+
+    required AgendamientoController agendamientoController,
+
+    required ProfileController profileController,
+
+    required Future<void> Function() onProfileChanged,
+
+    required AgendaProfesionalController agendaProfesionalController,
+
+    required CitasProfesionalController citasProfesionalController,
+
+    required CitasPacienteController citasPacienteController,
+
+    required Future<void> Function() onPatientAppointmentsChanged,
+
+    required Future<void> Function() onProfessionalAppointmentsChanged,
   }) {
     return GoRouter(
       initialLocation: AppRoutes.splash,
@@ -33,6 +79,7 @@ class AppRouter {
       refreshListenable: Listenable.merge([
         authController,
         onboardingController,
+        pacienteDashboardController,
       ]),
 
       redirect: (context, state) {
@@ -59,14 +106,60 @@ class AppRouter {
 
         // 4. Usuario no autenticado.
         if (!authController.isAuthenticated) {
+          if (location == AppRoutes.login) {
+            return null;
+          }
+
+          if (location == AppRoutes.register) {
+            return null;
+          }
+
+          if (location == AppRoutes.emailVerification) {
+            if (registrationController.step == RegistrationStep.registration ||
+                registrationController.email.isEmpty) {
+              return redirectTo(AppRoutes.login);
+            }
+
+            return null;
+          }
+
+          if (location == AppRoutes.passwordRecovery) {
+            return null;
+          }
+
           return redirectTo(AppRoutes.login);
         }
 
         // 5. Autorización de rutas según el rol.
-        final rol = authController.user?.rol;
+        final rol = authController.user?.rol.toLowerCase();
+
+        if (!AppAccessPolicy.canAccessMobile(rol)) {
+          return redirectTo(AppRoutes.unsupportedRole);
+        }
+
+        // Rutas privadas compartidas entre los roles móviles.
+        if (location == AppRoutes.notificaciones ||
+            location == AppRoutes.passwordChange ||
+            location == AppRoutes.settings) {
+          return null;
+        }
 
         switch (rol) {
           case 'paciente':
+            if (location == AppRoutes.pacienteAgendar) {
+              final dashboard = pacienteDashboardController.dashboard;
+
+              // Todavía no conocemos el estado del perfil.
+              if (dashboard == null) {
+                return redirectTo(AppRoutes.pacienteHome);
+              }
+
+              // El paciente debe completar su perfil.
+              if (!dashboard.perfilCompleto) {
+                return redirectTo(AppRoutes.pacientePerfil);
+              }
+            }
+
             if (location.startsWith('/paciente/')) {
               return null;
             }
@@ -112,9 +205,39 @@ class AppRouter {
 
         GoRoute(
           path: AppRoutes.login,
+          builder: (context, state) {
+            return LoginView(
+              controller: authController,
+              registrationController: registrationController,
+            );
+          },
+        ),
+
+        GoRoute(
+          path: AppRoutes.register,
+          builder: (context, state) {
+            return RegisterView(controller: registrationController);
+          },
+        ),
+
+        GoRoute(
+          path: AppRoutes.emailVerification,
+          builder: (context, state) {
+            return EmailVerificationView(controller: registrationController);
+          },
+        ),
+
+        GoRoute(
+          path: AppRoutes.passwordRecovery,
 
           builder: (context, state) {
-            return LoginView(controller: authController);
+            final extra = state.extra;
+
+            return PasswordRecoveryView(
+              authService: authService,
+
+              initialEmail: extra is String ? extra : '',
+            );
           },
         ),
 
@@ -123,6 +246,39 @@ class AppRouter {
 
           builder: (context, state) {
             return UnsupportedRoleView(controller: authController);
+          },
+        ),
+
+        // Rutas privadas compartidas.
+        GoRoute(
+          path: AppRoutes.passwordChange,
+          builder: (context, state) {
+            final token = authController.accessToken;
+
+            if (token == null) {
+              return const SizedBox.shrink();
+            }
+
+            return PasswordChangeView(
+              key: ValueKey(token),
+              authController: authController,
+              authService: authService,
+              token: token,
+            );
+          },
+        ),
+
+        GoRoute(
+          path: AppRoutes.notificaciones,
+          builder: (context, state) {
+            return NotificacionesView(controller: notificationController);
+          },
+        ),
+
+        GoRoute(
+          path: AppRoutes.settings,
+          builder: (context, state) {
+            return SettingsView(controller: appearanceController);
           },
         ),
 
@@ -167,8 +323,16 @@ class AppRouter {
                   path: AppRoutes.pacienteHome,
 
                   builder: (context, state) {
-                    return PacienteHomeView(controller: authController,
+                    return PacienteHomeView(
+                      controller: authController,
+
                       dashboardController: pacienteDashboardController,
+
+                      citasController: citasPacienteController,
+
+                      onAppointmentsChanged: onPatientAppointmentsChanged,
+
+                      notificationController: notificationController,
                     );
                   },
                 ),
@@ -181,10 +345,10 @@ class AppRouter {
                   path: AppRoutes.pacienteAgendar,
 
                   builder: (context, state) {
-                    return const ModulePlaceholderView(
-                      title: 'Agendar cita',
-                      description: 'Consulta de servicios y disponibilidad.',
-                      icon: Icons.calendar_month_outlined,
+                    return AgendamientoView(
+                      authController: authController,
+                      controller: agendamientoController,
+                      dashboardController: pacienteDashboardController,
                     );
                   },
                 ),
@@ -197,10 +361,12 @@ class AppRouter {
                   path: AppRoutes.pacienteCitas,
 
                   builder: (context, state) {
-                    return const ModulePlaceholderView(
-                      title: 'Mis citas',
-                      description: 'Consulta y gestión de tus citas.',
-                      icon: Icons.event_available_outlined,
+                    return CitasPacienteView(
+                      authController: authController,
+
+                      controller: citasPacienteController,
+
+                      onAppointmentsChanged: onPatientAppointmentsChanged,
                     );
                   },
                 ),
@@ -213,7 +379,11 @@ class AppRouter {
                   path: AppRoutes.pacientePerfil,
 
                   builder: (context, state) {
-                    return _buildProfile(authController);
+                    return _buildProfile(
+                      authController,
+                      profileController,
+                      onProfileChanged,
+                    );
                   },
                 ),
               ],
@@ -262,7 +432,17 @@ class AppRouter {
                   path: AppRoutes.profesionalHome,
 
                   builder: (context, state) {
-                    return ProfesionalHomeView(controller: authController);
+                    return ProfesionalHomeView(
+                      controller: authController,
+
+                      dashboardController: profesionalDashboardController,
+
+                      citasController: citasProfesionalController,
+
+                      onAppointmentsChanged: onProfessionalAppointmentsChanged,
+
+                      notificationController: notificationController,
+                    );
                   },
                 ),
               ],
@@ -274,10 +454,14 @@ class AppRouter {
                   path: AppRoutes.profesionalAgenda,
 
                   builder: (context, state) {
-                    return const ModulePlaceholderView(
-                      title: 'Mi agenda',
-                      description: 'Consulta tu calendario profesional.',
-                      icon: Icons.calendar_month_outlined,
+                    return AgendaProfesionalView(
+                      authController: authController,
+
+                      controller: agendaProfesionalController,
+
+                      citasController: citasProfesionalController,
+
+                      onAppointmentsChanged: onProfessionalAppointmentsChanged,
                     );
                   },
                 ),
@@ -290,10 +474,12 @@ class AppRouter {
                   path: AppRoutes.profesionalCitas,
 
                   builder: (context, state) {
-                    return const ModulePlaceholderView(
-                      title: 'Mis citas',
-                      description: 'Consulta las citas asignadas.',
-                      icon: Icons.assignment_outlined,
+                    return CitasProfesionalView(
+                      authController: authController,
+
+                      controller: citasProfesionalController,
+
+                      onAppointmentsChanged: onProfessionalAppointmentsChanged,
                     );
                   },
                 ),
@@ -306,7 +492,11 @@ class AppRouter {
                   path: AppRoutes.profesionalPerfil,
 
                   builder: (context, state) {
-                    return _buildProfile(authController);
+                    return _buildProfile(
+                      authController,
+                      profileController,
+                      onProfileChanged,
+                    );
                   },
                 ),
               ],
@@ -343,16 +533,23 @@ class AppRouter {
     );
   }
 
-  static Widget _buildProfile(AuthController controller) {
+  static Widget _buildProfile(
+    AuthController controller,
+    ProfileController profileController,
+    Future<void> Function() onProfileChanged,
+  ) {
     return ListenableBuilder(
       listenable: controller,
-
       builder: (context, child) {
         if (!controller.isAuthenticated || controller.user == null) {
           return const SizedBox.shrink();
         }
 
-        return SessionView(controller: controller);
+        return SessionView(
+          controller: controller,
+          profileController: profileController,
+          onProfileChanged: onProfileChanged,
+        );
       },
     );
   }

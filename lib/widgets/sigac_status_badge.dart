@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../config/app_colors.dart';
+import '../config/appointment_status_style.dart';
 
 class SigacStatusBadge extends StatelessWidget {
   final String estado;
@@ -9,16 +9,10 @@ class SigacStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color foreground, Color background) = switch (estado.toLowerCase()) {
-      'pendiente' => (AppColors.warning, AppColors.warningBackground),
-      'confirmada' => (AppColors.info, AppColors.infoBackground),
-      'realizada' => (AppColors.success, AppColors.successBackground),
-      'cancelada' => (AppColors.danger, AppColors.dangerBackground),
-      'noasistio' => (AppColors.neutral, AppColors.neutralBackground),
-      _ => (AppColors.neutral, AppColors.neutralBackground),
-    };
-
-    final label = estado.toLowerCase() == 'noasistio' ? 'No asistió' : estado;
+    final (foreground, background) = AppointmentStatusStyle.colores(
+      estado,
+      brightness: Theme.of(context).brightness,
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -27,7 +21,7 @@ class SigacStatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        label,
+        AppointmentStatusStyle.etiqueta(estado),
         style: TextStyle(
           color: foreground,
           fontSize: 12,

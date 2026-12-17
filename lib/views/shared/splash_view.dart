@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../config/app_colors.dart';
-import '../../../controllers/auth_controller.dart';
+import '../../controllers/auth_controller.dart';
+import '../../widgets/sigac_logo.dart';
 
 class SplashView extends StatelessWidget {
   final AuthController controller;
@@ -10,43 +10,38 @@ class SplashView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.white,
+    final colors = Theme.of(context).colorScheme;
 
+    return Scaffold(
+      backgroundColor: colors.surface,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(32),
-
             child: Column(
               mainAxisSize: MainAxisSize.min,
-
               children: [
-                Image.asset(
-                  'assets/images/logo-SIGAC.png',
-                  width: 260,
-                  fit: BoxFit.contain,
-                ),
+                const SigacLogo(width: 260),
 
                 const SizedBox(height: 48),
 
                 if (controller.isInitializing) ...[
-                  const CircularProgressIndicator(
-                    color: AppColors.navy,
+                  CircularProgressIndicator(
+                    color: colors.primary,
                     strokeWidth: 3,
                   ),
 
                   const SizedBox(height: 24),
 
-                  const Text(
+                  Text(
                     'Verificando sesión...',
-                    style: TextStyle(color: AppColors.muted),
+                    style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ] else ...[
-                  const Icon(
+                  Icon(
                     Icons.cloud_off_outlined,
                     size: 48,
-                    color: AppColors.muted,
+                    color: colors.onSurfaceVariant,
                   ),
 
                   const SizedBox(height: 20),

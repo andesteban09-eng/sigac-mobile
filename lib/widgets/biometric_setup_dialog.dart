@@ -19,16 +19,18 @@ class BiometricSetupDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return AlertDialog(
-      backgroundColor: AppColors.white,
+      backgroundColor: colors.surface,
 
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
 
-      title: const Column(
+      title: Column(
         children: [
-          Icon(Icons.fingerprint, size: 64, color: AppColors.navy),
+          Icon(Icons.fingerprint, size: 64, color: colors.primary),
 
-          SizedBox(height: 20),
+          const SizedBox(height: 20),
 
           Text(
             'Activa el acceso biométrico',
@@ -37,19 +39,19 @@ class BiometricSetupDialog extends StatelessWidget {
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: AppColors.navy,
+              color: AppColors.headingFor(context),
             ),
           ),
         ],
       ),
 
-      content: const Text(
+      content: Text(
         'Accede a SIGAC de forma rápida y segura '
         'utilizando la biometría de tu dispositivo, '
         'sin introducir nuevamente tu contraseña.',
         textAlign: TextAlign.center,
 
-        style: TextStyle(color: AppColors.muted, height: 1.5),
+        style: TextStyle(color: colors.onSurfaceVariant, height: 1.5),
       ),
 
       actionsAlignment: MainAxisAlignment.center,

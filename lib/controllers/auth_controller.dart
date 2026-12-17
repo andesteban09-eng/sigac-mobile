@@ -12,6 +12,7 @@ import '../services/auth_service.dart';
 import '../services/storage_service.dart';
 import '../services/preferences_service.dart';
 import '../services/biometric_service.dart';
+import '../config/app_access_policy.dart';
 
 class AuthController extends ChangeNotifier {
   final AuthService _authService;
@@ -19,10 +20,10 @@ class AuthController extends ChangeNotifier {
   final PreferencesService _preferencesService;
   final BiometricService _biometricService;
   AuthController({
-    required AuthService this._authService,
-    required StorageService this._storageService,
-    required PreferencesService this._preferencesService,
-    required BiometricService this._biometricService,
+    required this._authService,
+    required this._storageService,
+    required this._preferencesService,
+    required this._biometricService,
   });
   String? get accessToken => isAuthenticated ? _session?.accessToken : null;
 
@@ -34,6 +35,9 @@ class AuthController extends ChangeNotifier {
   bool _biometricEnabled = false;
 
   String? _error;
+  String? _errorCode;
+
+  String? _profilePromptSessionToken;
 
   User? get user => _session?.user;
 
@@ -43,6 +47,9 @@ class AuthController extends ChangeNotifier {
   bool get biometricEnabled => _biometricEnabled;
 
   String? get error => _error;
+  String? get errorCode => _errorCode;
+
+  bool get requiresEmailVerification => _errorCode == 'EMAIL_NOT_VERIFIED';
 
   bool get isAuthenticated => _session != null && !_session!.isExpired;
 
@@ -57,6 +64,7 @@ class AuthController extends ChangeNotifier {
 
     _session = null;
     _error = null;
+    _errorCode = null;
 
     _setLoading(true);
 
@@ -69,21 +77,38 @@ class AuthController extends ChangeNotifier {
         deviceName: 'SIGAC Mobile',
       );
 
-      bool enableBiometrics = false;
+      // Verificar si el rol tiene acceso a SIGAC Móvil.
+      final canAccessMobile = AppAccessPolicy.canAccessMobile(
+        issuedSession.user.rol,
+      );
 
-      if (await _biometricService.isAvailable()) {
-        enableBiometrics = await requestBiometricSetup();
-      }
-
-      // Eliminar credenciales locales anteriores antes
-      // de almacenar la nueva sesión.
+      // Eliminar credenciales locales anteriores.
       await _storageService.deleteSession();
 
       if (_biometricEnabled) {
         await _storageService.deleteSession(biometric: true);
       }
 
-      // Registrar primero la modalidad seleccionada.
+      await _preferencesService.setBiometricEnabled(false);
+
+      _biometricEnabled = false;
+
+      // Los roles restringidos no almacenan su sesión
+      // ni reciben la oferta de configuración biométrica.
+      if (!canAccessMobile) {
+        _session = issuedSession;
+
+        return true;
+      }
+
+      // Solamente los roles permitidos pueden configurar
+      // el acceso biométrico.
+      bool enableBiometrics = false;
+
+      if (await _biometricService.isAvailable()) {
+        enableBiometrics = await requestBiometricSetup();
+      }
+
       await _preferencesService.setBiometricEnabled(enableBiometrics);
 
       _biometricEnabled = enableBiometrics;
@@ -99,6 +124,12 @@ class AuthController extends ChangeNotifier {
       return true;
     } on ApiException catch (e) {
       _error = e.message;
+
+      if (issuedSession == null &&
+          e.statusCode == 403 &&
+          e.code == 'EMAIL_NOT_VERIFIED') {
+        _errorCode = e.code;
+      }
     } on PlatformException {
       _error = 'No fue posible completar el almacenamiento seguro.';
     } on TimeoutException {
@@ -131,6 +162,7 @@ class AuthController extends ChangeNotifier {
     _isInitializing = true;
     _restorationFailed = false;
     _error = null;
+    _errorCode = null;
 
     _setLoading(true);
 
@@ -166,6 +198,7 @@ class AuthController extends ChangeNotifier {
     }
 
     _error = null;
+    _errorCode = null;
 
     _setLoading(true);
 
@@ -259,6 +292,7 @@ class AuthController extends ChangeNotifier {
     }
 
     _error = null;
+    _errorCode = null;
 
     _setLoading(true);
 
@@ -294,6 +328,7 @@ class AuthController extends ChangeNotifier {
 
   Future<void> _clearStoredSession({required bool biometric}) async {
     _session = null;
+    _profilePromptSessionToken = null;
 
     await _storageService.deleteSession(biometric: biometric);
 
@@ -303,8 +338,9 @@ class AuthController extends ChangeNotifier {
   }
 
   void clearError() {
-    if (_error != null) {
+    if (_error != null || _errorCode != null) {
       _error = null;
+      _errorCode = null;
 
       notifyListeners();
     }
@@ -316,18 +352,34 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> invalidarSesion({required String token}) async {
+  Future<void> invalidarSesion({
+    required String token,
+    String mensaje = 'Tu sesión ya no es válida. Inicia sesión nuevamente.',
+    bool eliminarTodasLasCredenciales = false,
+  }) async {
     if (_session?.accessToken != token || _isLoading) {
       return;
     }
 
     _session = null;
-    _error = 'Tu sesión ya no es válida. Inicia sesión nuevamente.';
+    _profilePromptSessionToken = null;
+
+    _error = mensaje;
+    _errorCode = null;
 
     _setLoading(true);
 
     try {
-      await _clearStoredSession(biometric: _biometricEnabled);
+      if (eliminarTodasLasCredenciales) {
+        _biometricEnabled = false;
+
+        await Future.wait<void>([
+          _storageService.deleteAllSessions(),
+          _preferencesService.setBiometricEnabled(false),
+        ]);
+      } else {
+        await _clearStoredSession(biometric: _biometricEnabled);
+      }
     } catch (_) {
       _error =
           'La sesión terminó, pero no fue posible '
@@ -335,5 +387,38 @@ class AuthController extends ChangeNotifier {
     } finally {
       _setLoading(false);
     }
+  }
+
+  bool actualizarUsuario({required String token, required User usuario}) {
+    final session = _session;
+
+    if (session == null ||
+        session.isExpired ||
+        _isLoading ||
+        session.accessToken != token ||
+        session.user.id != usuario.id ||
+        session.user.rol != usuario.rol ||
+        session.user.email != usuario.email) {
+      return false;
+    }
+
+    _session = session.withUser(usuario);
+
+    notifyListeners();
+
+    return true;
+  }
+
+  bool consumirSolicitudCompletarPerfil({required String token}) {
+    if (!isAuthenticated ||
+        accessToken != token ||
+        user?.rol != 'paciente' ||
+        _profilePromptSessionToken == token) {
+      return false;
+    }
+
+    _profilePromptSessionToken = token;
+
+    return true;
   }
 }

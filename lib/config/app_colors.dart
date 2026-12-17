@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'package:material_ui/material_ui.dart';
 
 class AppColors {
   AppColors._();
@@ -42,4 +42,70 @@ class AppColors {
   static const Color authFieldBorder = Color(0xFFD8E1EB);
   static const Color authLabel = Color(0xFF253752);
   static const Color authLink = Color(0xFF067CAA);
+
+  static const Color calendarWeekday = Color(0xFFEAF0F9);
+
+  static bool _isDark(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark;
+  }
+
+  static Color headingFor(BuildContext context) =>
+      _isDark(context) ? Theme.of(context).colorScheme.onSurface : navy;
+
+  static Color mutedFor(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurfaceVariant;
+
+  static Color surfaceFor(BuildContext context) =>
+      Theme.of(context).colorScheme.surface;
+
+  static Color borderFor(BuildContext context) =>
+      Theme.of(context).colorScheme.outlineVariant;
+
+  static Color backgroundFor(BuildContext context) =>
+      Theme.of(context).scaffoldBackgroundColor;
+
+  static Color successFor(BuildContext context) =>
+      _isDark(context) ? darkSuccess : success;
+
+  static Color successBackgroundFor(BuildContext context) =>
+      _isDark(context) ? darkSuccessBackground : successBackground;
+
+  static Color warningFor(BuildContext context) =>
+      _isDark(context) ? darkWarning : warning;
+
+  static Color warningBackgroundFor(BuildContext context) =>
+      _isDark(context) ? darkWarningBackground : warningBackground;
+
+  static Color infoFor(BuildContext context) =>
+      _isDark(context) ? darkInfo : info;
+
+  static Color infoBackgroundFor(BuildContext context) =>
+      _isDark(context) ? darkInfoBackground : infoBackground;
+
+  static Color neutralFor(BuildContext context) =>
+      _isDark(context) ? darkNeutral : neutral;
+
+  static Color neutralBackgroundFor(BuildContext context) =>
+      _isDark(context) ? darkNeutralBackground : neutralBackground;
+
+  static Color dangerFor(BuildContext context) =>
+      _isDark(context) ? darkDanger : danger;
+
+  static Color dangerBackgroundFor(BuildContext context) =>
+      _isDark(context) ? darkDangerBackground : dangerBackground;
+
+  static const darkSuccess = Color(0xFF86EFAC);
+  static const darkSuccessBackground = Color(0xFF14532D);
+
+  static const darkWarning = Color(0xFFFCD34D);
+  static const darkWarningBackground = Color(0xFF422C12);
+
+  static const darkInfo = Color(0xFFA5F3FC);
+  static const darkInfoBackground = Color(0xFF164E63);
+
+  static const darkDanger = Color(0xFFFCA5A5);
+  static const darkDangerBackground = Color(0xFF450A0A);
+
+  static const darkNeutral = Color(0xFFCBD5E1);
+  static const darkNeutralBackground = Color(0xFF334155);
 }

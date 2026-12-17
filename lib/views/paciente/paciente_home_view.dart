@@ -8,19 +8,33 @@ import '../../config/app_routes.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/paciente_dashboard_controller.dart';
+import '../../controllers/citas_paciente_controller.dart';
+import '../../controllers/notification_controller.dart';
 
+import '../../widgets/sigac_notification_bell.dart';
 import '../../widgets/sigac_metric_card.dart';
 import '../../widgets/sigac_appointment_card.dart';
+import '../../widgets/sigac_complete_profile_dialog.dart';
+import '../../widgets/sigac_patient_appointment_actions.dart';
 
 class PacienteHomeView extends StatefulWidget {
   final AuthController controller;
 
   final PacienteDashboardController dashboardController;
 
+  final CitasPacienteController citasController;
+
+  final NotificationController notificationController;
+
+  final Future<void> Function() onAppointmentsChanged;
+
   const PacienteHomeView({
     super.key,
     required this.controller,
     required this.dashboardController,
+    required this.citasController,
+    required this.onAppointmentsChanged,
+    required this.notificationController,
   });
 
   @override
@@ -58,11 +72,47 @@ class _PacienteHomeViewState extends State<PacienteHomeView> {
 
     if (_dashboard.statusCode == 401) {
       await _auth.invalidarSesion(token: token);
+
+      return;
     }
+
+    if (_dashboard.error != null) {
+      return;
+    }
+
+    await _solicitarCompletarPerfil(token);
+  }
+
+  Future<void> _solicitarCompletarPerfil(String token) async {
+    if (!mounted ||
+        _auth.accessToken != token ||
+        _dashboard.dashboard?.perfilCompleto != false) {
+      return;
+    }
+
+    final router = GoRouter.of(context);
+
+    if (router.routeInformationProvider.value.uri.path !=
+        AppRoutes.pacienteHome) {
+      return;
+    }
+
+    if (!_auth.consumirSolicitudCompletarPerfil(token: token)) {
+      return;
+    }
+
+    final completar = await SigacCompleteProfileDialog.show(context);
+
+    if (!mounted || _auth.accessToken != token || !completar) {
+      return;
+    }
+
+    context.go(AppRoutes.pacientePerfil);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return ListenableBuilder(
       listenable: Listenable.merge([_auth, _dashboard]),
       builder: (context, child) {
@@ -73,7 +123,12 @@ class _PacienteHomeViewState extends State<PacienteHomeView> {
         final datos = _dashboard.dashboard;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('SIGAC')),
+          appBar: AppBar(
+            title: const Text('SIGAC'),
+            actions: [
+              SigacNotificationBell(controller: widget.notificationController),
+            ],
+          ),
           body: SafeArea(
             child: RefreshIndicator(
               onRefresh: _cargar,
@@ -83,24 +138,26 @@ class _PacienteHomeViewState extends State<PacienteHomeView> {
                 children: [
                   Text(
                     'Hola, ${_auth.user?.name ?? ''}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.navy,
+                      color: AppColors.headingFor(context),
                     ),
                   ),
 
                   const SizedBox(height: 8),
 
-                  const Text(
+                  Text(
                     'Gestiona tu atención médica.',
-                    style: TextStyle(color: AppColors.muted, fontSize: 15),
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 15,
+                    ),
                   ),
-
                   const SizedBox(height: 24),
 
                   if (_dashboard.isLoading)
-                    const LinearProgressIndicator(color: AppColors.aqua),
+                    LinearProgressIndicator(color: colors.secondary),
 
                   if (_dashboard.error != null) ...[
                     const SizedBox(height: 12),
@@ -121,34 +178,42 @@ class _PacienteHomeViewState extends State<PacienteHomeView> {
 
                     const SizedBox(height: 24),
 
-                    const Text(
+                    Text(
                       'Próxima cita',
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.navy,
+                        color: AppColors.headingFor(context),
                       ),
                     ),
 
                     const SizedBox(height: 12),
 
                     if (datos.proximaCita != null)
-                      SigacAppointmentCard(cita: datos.proximaCita!)
+                      SigacAppointmentCard.paciente(
+                        cita: datos.proximaCita!,
+                        action: SigacPatientAppointmentActions(
+                          key: ValueKey(datos.proximaCita!.id),
+                          cita: datos.proximaCita!,
+                          authController: _auth,
+                          controller: widget.citasController,
+                          onChanged: widget.onAppointmentsChanged,
+                        ),
+                      )
                     else
                       _sinCitas(),
 
                     const SizedBox(height: 24),
 
                     FilledButton.icon(
-                      onPressed: datos.perfilCompleto
-                          ? () {
-                              context.go(AppRoutes.pacienteAgendar);
-                            }
-                          : null,
+                      onPressed: () {
+                        context.go(AppRoutes.pacienteAgendar);
+                      },
+
                       icon: const Icon(Icons.calendar_month),
+
                       label: const Text('Agendar una cita'),
                     ),
-
                     const SizedBox(height: 12),
 
                     OutlinedButton.icon(
@@ -169,23 +234,21 @@ class _PacienteHomeViewState extends State<PacienteHomeView> {
   }
 
   Widget _errorCard() {
+    final colors = Theme.of(context).colorScheme;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 36,
-              color: AppColors.danger,
-            ),
+            Icon(Icons.cloud_off_outlined, size: 36, color: colors.error),
 
             const SizedBox(height: 12),
 
             Text(
               _dashboard.error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.danger),
+              style: TextStyle(color: colors.error),
             ),
 
             const SizedBox(height: 12),
@@ -202,34 +265,36 @@ class _PacienteHomeViewState extends State<PacienteHomeView> {
   }
 
   Widget _sinCitas() {
+    final colors = Theme.of(context).colorScheme;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.event_available_outlined,
               size: 48,
-              color: AppColors.aqua,
+              color: colors.secondary,
             ),
 
             const SizedBox(height: 12),
 
-            const Text(
+            Text(
               'No tienes citas pendientes',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                color: AppColors.navy,
+                color: AppColors.headingFor(context),
                 fontSize: 16,
               ),
             ),
 
             const SizedBox(height: 8),
 
-            const Text(
+            Text(
               'Tus próximas citas aparecerán aquí.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted),
+              style: TextStyle(color: colors.onSurfaceVariant),
             ),
           ],
         ),
@@ -238,21 +303,56 @@ class _PacienteHomeViewState extends State<PacienteHomeView> {
   }
 
   Widget _perfilIncompleto() {
+    final warning = AppColors.warningFor(context);
+    final background = AppColors.warningBackgroundFor(context);
+
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(16),
+
       decoration: BoxDecoration(
-        color: AppColors.warningBackground,
+        color: background,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Row(
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber_outlined, color: AppColors.warning),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Completa tu perfil antes de agendar una cita.',
-              style: TextStyle(color: AppColors.warning),
+          Row(
+            children: [
+              Icon(Icons.warning_amber_outlined, color: warning),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: Text(
+                  'Tu perfil está incompleto.',
+                  style: TextStyle(color: warning, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          Text(
+            'Completa tu información personal '
+            'para poder agendar citas médicas.',
+            style: TextStyle(color: warning),
+          ),
+
+          const SizedBox(height: 12),
+
+          OutlinedButton.icon(
+            onPressed: () {
+              context.go(AppRoutes.pacientePerfil);
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: warning,
+              side: BorderSide(color: warning),
             ),
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Completar perfil'),
           ),
         ],
       ),

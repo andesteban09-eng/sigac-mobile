@@ -16,6 +16,8 @@ class ModulePlaceholderView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(title: Text(title)),
 
@@ -28,7 +30,7 @@ class ModulePlaceholderView extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
 
               children: [
-                Icon(icon, size: 72, color: AppColors.aqua),
+                Icon(icon, size: 72, color: colors.secondary),
 
                 const SizedBox(height: 24),
 
@@ -36,8 +38,8 @@ class ModulePlaceholderView extends StatelessWidget {
                   title,
                   textAlign: TextAlign.center,
 
-                  style: const TextStyle(
-                    color: AppColors.navy,
+                  style: TextStyle(
+                    color: AppColors.headingFor(context),
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
                   ),
@@ -49,7 +51,10 @@ class ModulePlaceholderView extends StatelessWidget {
                   description,
                   textAlign: TextAlign.center,
 
-                  style: const TextStyle(color: AppColors.muted, fontSize: 16),
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 16,
+                  ),
                 ),
               ],
             ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../widgets/sigac_logo.dart';
 import '../../config/app_colors.dart';
 import '../../controllers/onboarding_controller.dart';
 import '../../models/onboarding_page.dart';
@@ -98,8 +99,9 @@ class _OnboardingViewState extends State<OnboardingView> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: AppColors.white,
+      backgroundColor: colors.surface,
 
       body: SafeArea(
         child: ListenableBuilder(
@@ -126,20 +128,15 @@ class _OnboardingViewState extends State<OnboardingView> {
                     child: TextButton(
                       onPressed: loading ? null : _complete,
 
-                      child: const Text(
+                      child: Text(
                         'Omitir',
-
-                        style: TextStyle(color: AppColors.authLink),
+                        style: TextStyle(color: colors.primary),
                       ),
                     ),
                   ),
                 ),
 
-                Image.asset(
-                  'assets/images/logo-SIGAC.png',
-                  height: 75,
-                  fit: BoxFit.contain,
-                ),
+                const SigacLogo(height: 75),
 
                 const SizedBox(height: 16),
 
@@ -177,11 +174,7 @@ class _OnboardingViewState extends State<OnboardingView> {
                           widget.controller.error!,
 
                           textAlign: TextAlign.center,
-
-                          style: const TextStyle(
-                            color: AppColors.danger,
-                            fontSize: 14,
-                          ),
+                          style: TextStyle(color: colors.error, fontSize: 14),
                         ),
 
                         const SizedBox(height: 16),
@@ -229,47 +222,45 @@ class _OnboardingViewState extends State<OnboardingView> {
   }
 
   Widget _buildPage(OnboardingPage page) {
+    final colors = Theme.of(context).colorScheme;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-
           child: ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: constraints.maxHeight > 32
                   ? constraints.maxHeight - 32
                   : 0,
             ),
-
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-
                   children: [
                     Container(
                       width: 180,
                       height: 180,
-
-                      decoration: const BoxDecoration(
-                        color: AppColors.surface,
+                      decoration: BoxDecoration(
+                        color: colors.primaryContainer,
                         shape: BoxShape.circle,
                       ),
-
-                      child: Icon(page.icon, size: 88, color: AppColors.aqua),
+                      child: Icon(
+                        page.icon,
+                        size: 88,
+                        color: colors.onPrimaryContainer,
+                      ),
                     ),
 
                     const SizedBox(height: 40),
 
                     Text(
                       page.title,
-
                       textAlign: TextAlign.center,
-
-                      style: const TextStyle(
-                        color: AppColors.navy,
+                      style: TextStyle(
+                        color: AppColors.headingFor(context),
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
                       ),
@@ -279,11 +270,9 @@ class _OnboardingViewState extends State<OnboardingView> {
 
                     Text(
                       page.description,
-
                       textAlign: TextAlign.center,
-
-                      style: const TextStyle(
-                        color: AppColors.muted,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
                         fontSize: 16,
                         height: 1.6,
                       ),
@@ -299,25 +288,21 @@ class _OnboardingViewState extends State<OnboardingView> {
   }
 
   Widget _buildIndicators(int currentPage) {
+    final colors = Theme.of(context).colorScheme;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-
       children: List.generate(_pages.length, (index) {
         final selected = index == currentPage;
 
         return AnimatedContainer(
           duration: const Duration(milliseconds: 250),
-
           curve: Curves.easeInOut,
-
           margin: const EdgeInsets.symmetric(horizontal: 4),
-
           width: selected ? 26 : 8,
           height: 8,
-
           decoration: BoxDecoration(
-            color: selected ? AppColors.aqua : AppColors.border,
-
+            color: selected ? colors.secondary : colors.outlineVariant,
             borderRadius: BorderRadius.circular(8),
           ),
         );

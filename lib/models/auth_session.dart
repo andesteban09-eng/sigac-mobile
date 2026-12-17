@@ -25,4 +25,13 @@ class AuthSession {
   bool get isExpired {
     return !DateTime.now().isBefore(expiresAt);
   }
+
+  AuthSession withUser(User updatedUser) {
+    return AuthSession(
+      tokenType: tokenType,
+      accessToken: accessToken,
+      expiresAt: expiresAt,
+      user: updatedUser,
+    );
+  }
 }

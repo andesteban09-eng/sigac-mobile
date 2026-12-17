@@ -4,5 +4,5 @@ flutter_launcher_icons:
 
   image_path: "assets/images/favicon.png"
 
+  adaptive_icon_foreground: "assets/images/sigac-launcher-foreground.png"
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/images/favicon.png"

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "427382294851",
+    "project_id": "sigac-f533a",
+    "storage_bucket": "sigac-f533a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:427382294851:android:bf1fbf06b8b71d0231c7f6",
+        "android_client_info": {
+          "package_name": "com.sigac.sigac_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA4BBj6kHEIJTYmuCUKLe9LGeTi4pNPSYE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

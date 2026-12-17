@@ -46,3 +46,34 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# ==========================================================
+# SIGAC Mobile - Environment and sensitive configuration
+# ==========================================================
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Android signing credentials
+**/key.properties
+*.jks
+*.keystore
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Firebase Admin SDK and service accounts
+*firebase-adminsdk*.json
+*service-account*.json
+*service_account*.json
+
+# Local Android configuration
+/android/local.properties
+
+# Local application configuration
+/config.local.json

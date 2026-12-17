@@ -5,6 +5,9 @@ class AppRoutes {
   static const splash = '/splash';
   static const onboarding = '/onboarding';
   static const login = '/login';
+  static const register = '/registro';
+  static const emailVerification = '/verificar-correo';
+  static const passwordRecovery = '/recuperar-contrasena';
 
   // Rutas del paciente.
   static const pacienteHome = '/paciente/inicio';
@@ -20,4 +23,7 @@ class AppRoutes {
 
   // Rutas compartidas.
   static const unsupportedRole = '/acceso-no-disponible';
+  static const passwordChange = '/cambiar-contrasena';
+  static const notificaciones = '/notificaciones';
+  static const settings = '/configuracion';
 }

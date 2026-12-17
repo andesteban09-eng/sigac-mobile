@@ -76,4 +76,8 @@ class StorageService {
   Future<void> deleteSession({bool biometric = false}) async {
     await _selectStorage(biometric).delete(key: _sessionKey);
   }
+
+  Future<void> deleteAllSessions() async {
+    await Future.wait<void>([deleteSession(), deleteSession(biometric: true)]);
+  }
 }
