@@ -48,7 +48,7 @@ Both applications share the same backend infrastructure and business rules, ensu
 - Laravel Queue
 - Laravel Scheduler
 - Firebase Cloud Messaging
-- Mailtrap Email Sending
+- Email send provider
 
 ## System Architecture
 
