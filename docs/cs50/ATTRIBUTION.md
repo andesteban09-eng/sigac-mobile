@@ -39,7 +39,7 @@ Firebase Cloud Messaging was integrated to support mobile notifications without 
 
 ## AI Assistance Disclosure
 
-ChatGPT, an AI tool developed by OpenAI, was used during the development process to assist with code generation, implementation suggestions, debugging, refactoring, automated testing, technical analysis, and documentation.
+ChatGPT, an AI tool developed by OpenAI, was used during the development process to assist with code generation, debugging, refactoring, automated testing, technical analysis, and documentation.
 
 The developer directed the project requirements, business rules, architectural decisions, technology selection, implementation priorities, testing activities, and integration process.
 
