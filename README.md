@@ -1,264 +1,538 @@
-# SIGAC Mobile — Medical Appointment Management System
+# SIGAC Mobile
 
-#### Video Demo: [Video URL to be added]
+**Integrated Healthcare Appointment Management System — Mobile Client**
 
-#### Description:
+SIGAC Mobile is a Flutter application designed to provide patients and healthcare professionals with secure mobile access to healthcare appointment management services.
 
-## Overview
+The application is part of the SIGAC ecosystem and communicates with a centralized Laravel REST API, which manages authentication, authorization, business rules, appointment scheduling, notifications, and data persistence.
 
-SIGAC Mobile is a healthcare appointment management application developed using Flutter and Dart. It allows patients and healthcare professionals to interact with a centralized scheduling system through a mobile interface.
+## SIGAC Ecosystem
 
-Patients can register, authenticate, manage their profiles, explore available healthcare services, schedule appointments, review upcoming appointments, reschedule or cancel eligible bookings, and receive notifications.
+SIGAC is composed of two complementary applications:
 
-Healthcare professionals can access their dashboards, view their schedules, inspect assigned appointments, and register completed consultations.
+| Project | Description | Repository |
+|---|---|---|
+| SIGAC Web & REST API | Centralized backend, web application, business logic, and database management | [Backend repository](https://github.com/andesteban09-eng/sistemaAgendamiento) |
+| SIGAC Mobile | Cross-platform mobile client developed with Flutter | [Mobile repository](https://github.com/andesteban09-eng/sigac-mobile) |
 
-The application communicates with a REST API developed in PHP using Laravel. The backend manages authentication, authorization, appointment availability, business rules, database transactions, notifications, and scheduled background operations.
+Both applications share the same backend infrastructure and business rules, ensuring consistency across web and mobile environments.
 
-The project demonstrates the integration of mobile development, web services, relational databases, authentication, asynchronous processing, and software architecture.
+## Technology Stack
 
-## Project Background and CS50 Scope
+### Mobile Application
 
-SIGAC originally began as an academic web development project at Colombia's Servicio Nacional de Aprendizaje (SENA). Its initial implementation included a Laravel web application, an Oracle relational database, administrative workflows, and healthcare appointment scheduling rules.
+- Flutter
+- Dart
+- Material UI
+- GoRouter
+- Calendar View
+- Firebase Core
+- Firebase Cloud Messaging
+- Flutter Secure Storage
+- Local Authentication
+- Shared Preferences
+- HTTP
 
-For the CS50x final project, the system was extended to support a dedicated mobile client.
+### Backend Infrastructure
 
-This extension required designing and implementing a versioned REST API, refactoring backend logic into shared application services, developing the Flutter application, implementing mobile authentication and appointment workflows, and integrating Firebase Cloud Messaging.
-
-The CS50 project therefore focuses on SIGAC Mobile and the backend extensions necessary for its operation, rather than claiming the original web application as entirely new work.
-
-## Features
-
-### Authentication and Account Management
-
-Users can register a patient account, verify their email using a one-time password, sign in, recover their password, and update their profile.
-
-The mobile application authenticates through Laravel Sanctum. Access tokens are used in HTTP Authorization headers and stored using Flutter Secure Storage.
-
-The application supports session restoration and role-based navigation. Patient and professional accounts are supported, while unsupported roles cannot access the mobile interfaces.
-
-Biometric authentication provides an optional local convenience mechanism and does not replace server-side authorization.
-
-### Patient Appointment Management
-
-Patients can browse service categories, select healthcare services, search available appointment times, and confirm reservations.
-
-They can also review appointment details and manage existing bookings.
-
-The backend enforces appointment restrictions, including availability checks, ownership verification, a maximum of three rescheduling operations, and a minimum 24-hour notice for eligible modifications or cancellations.
-
-These rules are validated by the backend rather than trusting information provided by the mobile application.
-
-### Healthcare Professional Features
-
-Healthcare professionals have access to dashboards displaying information about their appointments.
-
-They can navigate their schedules through calendar views, inspect assigned appointments, and mark eligible consultations as completed.
-
-The backend verifies that each professional is authorized to access and update the corresponding appointment.
-
-### Notifications
-
-SIGAC Mobile integrates Firebase Cloud Messaging to receive appointment-related push notifications.
-
-The application registers its FCM token with the authenticated backend and maintains notification information through the REST API.
-
-Users can consult their notification history, identify unread messages, and mark individual or all notifications as read.
-
-The Laravel backend processes notification jobs asynchronously and uses scheduled commands to generate appointment reminders.
-
-Firebase administrative credentials remain exclusively on the backend.
-
-### User Interface
-
-The mobile application includes onboarding, login and registration screens, role-specific dashboards, appointment views, calendar components, and profile management.
-
-Its interface supports light and dark themes, configurable appearance preferences, reusable widgets, and adaptive visual resources.
+- PHP
+- Laravel
+- Laravel Sanctum
+- Laravel Livewire
+- Laravel Volt
+- Oracle Database XE 21c
+- Oracle Instant Client
+- OCI8
+- Docker
+- Nginx
+- Laravel Queue
+- Laravel Scheduler
+- Firebase Cloud Messaging
+- Email send provider
 
 ## System Architecture
 
-SIGAC consists of two independently maintained applications:
+```mermaid
+flowchart TD
+    M[SIGAC Mobile - Flutter]
+    W[SIGAC Web - Livewire]
+    N[Nginx]
+    A[Laravel REST API v1]
+    B[Laravel Business Logic]
+    D[(Oracle Database)]
+    Q[Database Queue]
+    S[Laravel Scheduler]
+    WK[Queue Worker]
+    F[Firebase Cloud Messaging]
+    E[Mailtrap Email Sending]
 
-- **SIGAC Web and REST API:** Laravel backend, business logic, administrative web interfaces, Oracle Database, Docker infrastructure, and background processes.
-- **SIGAC Mobile:** Flutter application for patients and healthcare professionals.
+    M -->|HTTP / REST| N
+    W --> N
+    N --> A
+    N --> B
+    A --> B
+    B --> D
+    B --> Q
+    S --> B
+    Q --> WK
+    WK --> F
+    WK --> E
+    F -->|Push Notifications| M
+```
 
-The mobile application uses HTTP requests and JSON responses to communicate with the versioned `/api/v1` interface.
+The mobile application does not connect directly to the database.
 
-The backend currently provides 37 API routes covering authentication, account management, profiles, healthcare services, appointment operations, professional schedules, notifications, and mobile devices.
+All business operations are processed by the Laravel backend, which acts as the authoritative source for application data, access control, and business rules.
 
-Laravel handles data validation, authorization, transactions, and persistence.
+## Supported User Roles
 
-Oracle Database XE 21c stores the relational data. Docker Compose coordinates Laravel PHP-FPM, Nginx, a queue worker, and a scheduler in the development infrastructure.
+### Patients
 
-This design allows the web and mobile clients to reuse the same application services and business rules.
+Patients can:
 
-## Project Files
+- Create an account.
+- Verify their email address using OTP codes.
+- Sign in securely.
+- Recover and change their password.
+- Complete and update their personal profile.
+- Access a personalized dashboard.
+- Browse healthcare service categories.
+- Explore available healthcare services.
+- Consult appointment availability.
+- Schedule healthcare appointments.
+- View appointment details and history.
+- Filter appointments by status and date.
+- Reschedule eligible appointments.
+- Cancel eligible appointments.
+- Update appointment observations.
+- Receive appointment notifications and reminders.
+- Access their notification history.
 
-### Application Entry Point
+### Healthcare Professionals
 
-`lib/main.dart` initializes Firebase, configures application controllers and services, manages application lifecycle events, and creates the main Flutter widget.
+Healthcare professionals can:
 
-### Configuration and Routing
+- Sign in using their existing SIGAC account.
+- Access a personalized professional dashboard.
+- Consult daily appointment metrics.
+- View their assigned appointments.
+- Access their professional calendar.
+- Navigate between monthly, weekly, and daily calendar views.
+- Filter appointments by status and date.
+- Consult appointment details.
+- Mark eligible confirmed appointments as completed.
+- Update their personal profile.
+- Receive appointment notifications and reminders.
 
-The `lib/config/` directory contains application routes, themes, colors, appearance configuration, and access policies.
+Administrative and healthcare assistant workflows are managed through the SIGAC Web application.
 
-`app_router.dart` uses GoRouter to control navigation, handle authentication states, and restrict access according to the user's role.
+## Authentication and Security
 
-### Controllers
+SIGAC Mobile integrates with the Laravel Sanctum authentication system through a versioned REST API.
 
-The `lib/controllers/` directory contains the application's presentation and state-management logic.
+Security features include:
 
-Examples include:
+- Bearer token authentication.
+- Secure local storage of access tokens.
+- Access token expiration.
+- Authenticated session restoration.
+- Biometric authentication for local session access.
+- Email verification through OTP codes.
+- Password recovery through OTP verification.
+- Authenticated password changes.
+- Role-based authorization.
+- Server-side account validation.
+- Automatic handling of unauthorized sessions.
+- Device-specific token revocation.
+- Server-side request validation.
+- API rate limiting.
 
-- `auth_controller.dart`: authentication state and session handling.
-- `registration_controller.dart`: patient registration.
-- `agendamiento_controller.dart`: appointment booking workflow.
-- `citas_paciente_controller.dart`: patient appointment management.
-- `agenda_profesional_controller.dart`: professional calendar state.
-- `citas_profesional_controller.dart`: professional appointment management.
-- `notification_controller.dart`: device registration and notifications.
-- `appearance_controller.dart`: visual preferences.
+Sensitive business operations and authorization decisions are enforced by the backend rather than relying exclusively on client-side validation.
 
-Controllers coordinate operations between the interface and application services.
+Biometric authentication provides an additional local access mechanism and does not replace backend authentication.
 
-### Services
+## Appointment Management
 
-The `lib/services/` directory implements communication with backend resources and other platform services.
+Appointment operations follow the centralized business rules implemented in SIGAC Web.
 
-`api_service.dart` provides a shared HTTP client with JSON encoding, Bearer authentication headers, timeouts, response decoding, and structured error handling.
+These rules include:
 
-Other services manage authentication, appointments, dashboards, professional schedules, notifications, profiles, secure storage, biometric authentication, and user preferences.
+- Prevention of duplicate appointment bookings.
+- Validation of healthcare professional availability.
+- Validation of healthcare service availability.
+- Validation of healthcare location availability.
+- Prevention of simultaneous conflicting appointments.
+- Appointment ownership verification.
+- Restrictions based on appointment status.
+- A maximum of three appointment rescheduling operations.
+- A minimum 24-hour notice for eligible appointment modifications and cancellations.
+- Automatic processing of expired pending appointments.
 
-`notification_service.dart` integrates Firebase Messaging, including permission requests, FCM tokens, token updates, and incoming message streams.
+Supported appointment states:
 
-### Models
+| Status | Description |
+|---|---|
+| Pending | Appointment scheduled and awaiting confirmation |
+| Confirmed | Patient arrival has been confirmed |
+| Completed | Healthcare service has been completed |
+| Cancelled | Appointment has been cancelled |
+| No-show | Patient did not attend the scheduled appointment |
 
-The `lib/models/` directory contains data representations for API responses and domain entities, including appointments, healthcare services, availability, professional schedules, profiles, notifications, and authentication sessions.
+The backend is responsible for validating all appointment state transitions.
 
-These models help separate JSON communication from presentation logic.
+## Notifications
 
-### Views and Reusable Widgets
+SIGAC Mobile integrates Firebase Cloud Messaging with the centralized SIGAC notification system.
 
-The `lib/views/` directory contains the screens displayed to users.
+Notification capabilities include:
 
-These are organized into authentication, patient, professional, onboarding, and shared views.
+- Automatic device registration after authentication and notification authorization.
+- Firebase Cloud Messaging token synchronization.
+- FCM token refresh handling.
+- Device association with authenticated user accounts.
+- Device unlinking during supported session termination workflows.
+- Push notification reception.
+- Notification history.
+- Unread notification counters.
+- Individual notification read status.
+- Marking all notifications as read.
+- Appointment scheduling notifications.
+- Appointment rescheduling notifications.
+- Appointment cancellation notifications.
+- Appointment confirmation notifications.
+- Appointment completion notifications.
+- Appointment reminders.
 
-Patient appointment screens cover service selection, available schedules, confirmation, and booking results.
+The backend processes notification delivery through asynchronous queue workers.
 
-Professional screens provide dashboards, schedules, and assigned appointments.
+### Notification Architecture
 
-The `lib/widgets/` directory contains reusable interface elements, including calendars, appointment cards, forms, status indicators, notification controls, and navigation components.
+```mermaid
+sequenceDiagram
+    participant M as SIGAC Mobile
+    participant F as Firebase Messaging
+    participant A as SIGAC REST API
+    participant D as Oracle Database
+    participant W as Queue Worker
 
-### Platform Configuration
+    M->>F: Request notification permission
+    F-->>M: FCM registration token
+    M->>A: Register authenticated device
+    A->>D: Persist device association
+    A-->>M: Registration successful
 
-`pubspec.yaml` defines Flutter dependencies and application assets.
+    A->>D: Persist notification and delivery job
+    W->>D: Retrieve queued job
+    W->>F: Send push notification
+    F-->>M: Deliver notification
+    M->>A: Synchronize notification history
+```
 
-`lib/firebase_options.dart` contains generated Firebase client configuration.
+Firebase administrative credentials are managed exclusively by the backend infrastructure and must never be included in the mobile application.
 
-The `android/` directory contains Android-specific application configuration, generated resources, and Firebase integration settings.
+## User Interface and Accessibility
 
-The `assets/images/` directory contains application branding and theme-specific visual resources.
+SIGAC Mobile implements a consistent visual identity shared with the SIGAC ecosystem.
 
-## Design Decisions
+The application includes:
 
-### Shared Backend Business Logic
+- Custom SIGAC branding.
+- Native splash screens.
+- Application onboarding.
+- Responsive layouts.
+- Reusable interface components.
+- Appointment status indicators.
+- Interactive calendars.
+- Loading, empty, and error states.
+- Light theme.
+- Dark theme.
+- System appearance synchronization.
+- Configurable font sizes.
+- Persistent appearance preferences.
+- Theme-aware logos and interface elements.
 
-One of the most important decisions was to avoid implementing separate appointment validation rules inside Flutter.
+Appearance preferences are stored locally and restored when the application starts.
 
-Instead, the original Laravel backend was refactored so that its business logic could be reused by web controllers and REST API controllers.
+## REST API Integration
 
-This reduces duplicated logic and inconsistent behavior between clients.
+The mobile application communicates with the versioned SIGAC REST API.
 
-### Versioned REST API
+Base path:
 
-The API uses the `/api/v1` prefix to establish a clear integration contract.
+```text
+/api/v1
+```
 
-This supports independent client development and provides a foundation for future API evolution.
+### API Endpoints
 
-### Separating Controllers, Services, and Models
+#### Authentication
 
-The Flutter application separates interface state, API communication, and domain data.
+| Method | Endpoint |
+|---|---|
+| GET | `/health` |
+| POST | `/register` |
+| POST | `/tokens` |
+| DELETE | `/tokens/current` |
+| GET | `/me` |
+| POST | `/email/verification/request` |
+| POST | `/email/verification/verify` |
 
-This makes components easier to understand, modify, and reuse.
+#### Password Management
 
-### Secure Authentication
+| Method | Endpoint |
+|---|---|
+| POST | `/password/reset/request` |
+| POST | `/password/reset/verify` |
+| POST | `/password/reset/confirm` |
+| POST | `/password/change/request` |
+| POST | `/password/change/verify` |
+| POST | `/password/change/confirm` |
 
-Laravel Sanctum was selected for API authentication, while Flutter Secure Storage is used for local token storage.
+#### Profile
 
-Server-side authorization remains mandatory, independently of mobile navigation restrictions.
+| Method | Endpoint |
+|---|---|
+| GET | `/profile` |
+| PUT | `/profile` |
+| GET | `/profile/document-types` |
 
-### Asynchronous Notifications
+#### Patient Services and Appointments
 
-Firebase Cloud Messaging was integrated with Laravel queues and scheduled background processing.
+| Method | Endpoint |
+|---|---|
+| GET | `/paciente/dashboard` |
+| GET | `/paciente/tipos-servicio` |
+| GET | `/paciente/tipos-servicio/{id}/servicios` |
+| GET | `/paciente/servicios/{id}/disponibilidad` |
+| GET | `/paciente/citas` |
+| POST | `/paciente/citas` |
+| GET | `/paciente/citas/{id}` |
+| PATCH | `/paciente/citas/{id}` |
+| PATCH | `/paciente/citas/{id}/cancelar` |
+| GET | `/paciente/citas/{id}/disponibilidad` |
 
-This approach avoids exposing administrative credentials to the mobile application and separates notification delivery from the main request-response workflow.
+#### Healthcare Professionals
 
-## Installation and Execution
+| Method | Endpoint |
+|---|---|
+| GET | `/profesional/dashboard` |
+| GET | `/profesional/agenda` |
+| GET | `/profesional/citas` |
+| GET | `/profesional/citas/{id}` |
+| PATCH | `/profesional/citas/{id}/realizar` |
 
-The application requires a compatible Flutter SDK, an Android emulator or device, and a running SIGAC backend.
+#### Notifications and Devices
 
-The backend source code and setup instructions are available at:
+| Method | Endpoint |
+|---|---|
+| PUT | `/dispositivos/actual` |
+| DELETE | `/dispositivos/actual` |
+| GET | `/notificaciones` |
+| GET | `/notificaciones/no-leidas` |
+| PATCH | `/notificaciones/{id}/leer` |
+| PATCH | `/notificaciones/leer-todas` |
 
-https://github.com/andesteban09-eng/sistemaAgendamiento
+The complete mobile integration relies on 37 versioned API endpoints.
 
-Clone the mobile repository and select the final project branch:
+A compatible backend version is required to use all mobile application features.
+
+## Application Architecture
+
+The mobile application separates presentation, application state, API communication, and domain data.
+
+Its main architectural responsibilities include:
+
+- Views and reusable widgets.
+- Application controllers.
+- Authentication and session management.
+- API services.
+- Domain models.
+- Navigation and routing.
+- Application configuration.
+- Theme and appearance management.
+- Notification management.
+- Secure local persistence.
+
+This separation allows the mobile application to evolve independently while maintaining a consistent integration contract with the backend.
+
+## Getting Started
+
+### Prerequisites
+
+- Flutter SDK compatible with the project.
+- Dart SDK compatible with the project.
+- Android Studio or Visual Studio Code.
+- Android SDK.
+- Android emulator or physical Android device.
+- A running SIGAC backend instance.
+- Firebase project configuration for push notifications.
+
+Android is the primary development and validation platform for this project.
+
+### Clone the Repository
 
 ```bash
 git clone https://github.com/andesteban09-eng/sigac-mobile.git
 cd sigac-mobile
-git switch cs50/final-project
+```
+
+### Install Dependencies
+
+```bash
 flutter pub get
 ```
 
-Configure Firebase for the intended application environment.
+### Configure the Backend
 
-With the backend available through the local Docker configuration, run the application on an Android emulator:
+The backend must be installed and running before using the mobile application.
+
+Backend repository:
+
+https://github.com/andesteban09-eng/sistemaAgendamiento
+
+Follow the backend repository documentation to configure Laravel, Oracle Database, Docker, Nginx, and background services.
+
+### Configure the API URL
+
+The API base URL can be supplied using a Dart compile-time environment variable.
+
+For an Android emulator accessing the local Docker environment:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8082/api/v1
 ```
 
-Physical devices require an accessible backend network address.
+For an externally accessible HTTPS deployment:
 
-For static analysis:
+```bash
+flutter run --dart-define=API_BASE_URL=https://your-domain.example/api/v1
+```
+
+Physical devices require a backend address accessible from their network.
+
+The default Docker configuration binds Nginx to the host loopback interface. Direct access from another physical device requires additional network configuration or an appropriate HTTPS tunnel.
+
+HTTPS should be used for production environments.
+
+### Firebase Configuration
+
+Firebase Cloud Messaging requires a configured Firebase project.
+
+To configure an independent Firebase environment, install the Firebase CLI and FlutterFire CLI, authenticate with Firebase, and run:
+
+```bash
+flutterfire configure
+```
+
+Ensure that the generated configuration corresponds to the intended application and Firebase project.
+
+Firebase client configuration must not be confused with administrative service account credentials.
+
+Never commit:
+
+- Firebase administrative service account files.
+- Private keys.
+- Android signing credentials.
+- Backend environment files.
+- Database credentials.
+- Private API credentials.
+
+### Run the Application
+
+```bash
+flutter run
+```
+
+### Static Analysis
 
 ```bash
 flutter analyze
 ```
 
-An Android release build can be generated using `flutter build apk` with an appropriate API base URL and Android signing configuration.
+### Code Formatting
 
-The application's full functionality requires its backend services, database, email provider, and Firebase configuration to be available.
+```bash
+dart format lib
+```
 
-Private environment credentials and Firebase administrative service account keys are not included in the project source code.
+### Build an Android APK
 
-## Testing
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://your-domain.example/api/v1
+```
 
-The mobile application has undergone static analysis and manual functional testing during development.
+Production distribution requires appropriate application signing and deployment configuration.
 
-The Laravel backend maintains an automated test suite covering authentication, authorization, business rules, appointment scheduling, notifications, and transactional integrity.
+## Quality Assurance
 
-The latest reported backend execution completed 1,116 tests with 4,489 assertions.
+SIGAC Mobile has undergone static analysis and manual functional validation during development.
 
-These results describe the backend test suite, not a separate automated Flutter test suite.
+Validated development workflows include:
 
-Automated Flutter widget and integration tests remain potential future improvements.
+- Authentication and session management.
+- Patient and professional interfaces.
+- Appointment management.
+- Calendar navigation.
+- Appearance customization.
+- Notification device registration.
+- Account switching and device association.
 
-## Academic Attribution and AI Assistance
+The Laravel backend maintains an automated test suite covering authentication, authorization, appointment management, business rules, notifications, and transactional integrity.
 
-The pre-existing SIGAC web application originated as an academic project at SENA.
+A dedicated automated Flutter test suite remains a future improvement.
 
-ChatGPT was used as a development assistant for code generation, debugging, refactoring suggestions, automated tests, technical analysis, and documentation.
+## Development Status
 
-The developer directed the functional requirements, business rules, architectural decisions, implementation priorities, integration, and validation.
+SIGAC Mobile is an academic software engineering project under active development.
 
-AI contributions must also be attributed in the relevant source-code comments according to CS50's academic honesty requirements.
+Current development focuses on:
 
-Additional details are documented in `docs/cs50/ATTRIBUTION.md`.
+- Mobile and backend integration.
+- Functional stability.
+- Security validation.
+- Notification delivery.
+- Technical documentation.
+- Deployment reproducibility.
 
-## Conclusion
+### Future Improvements
 
-SIGAC Mobile demonstrates how an existing software system can evolve to support multiple clients through a shared REST API.
+- Automated Flutter unit and widget tests.
+- Integration and end-to-end testing.
+- Continuous integration pipelines.
+- Internationalization and localization.
+- Improved accessibility.
+- Offline capabilities where appropriate.
+- Production deployment infrastructure.
+- Additional platform validation.
 
-The project combines mobile user interfaces, authentication, relational data, backend business logic, asynchronous notifications, and reusable software components.
+## Academic Context
 
-Future improvements may include automated Flutter tests, additional accessibility features, internationalization, offline capabilities, and production deployment infrastructure.
+SIGAC originated as an academic software development project within the Analysis and Software Development program at SENA, Colombia.
+
+SIGAC Mobile extends the original web application through a dedicated mobile client and was developed as the project intended for submission to Harvard University's CS50x final project.
+
+SIGAC is an independent academic project. It is not affiliated with or endorsed by any healthcare institution or by Harvard University.
+
+The application focuses on healthcare appointment management and does not provide medical diagnosis or electronic health record functionality.
+
+## Author
+
+**Andersson Esteban Peña Romero**
+
+Software Development Student
+
+Analysis and Software Development — SENA
+
+Colombia
+
+GitHub: https://github.com/andesteban09-eng
+
+## Related Repository
+
+**SIGAC Web — Backend and REST API**
+
+https://github.com/andesteban09-eng/sistemaAgendamiento
+
+---
+
+SIGAC — Integrated Healthcare Appointment Management System.
